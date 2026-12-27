@@ -1055,92 +1055,11 @@
             const TWITCH_REDIRECT_URI = window.location.origin + window.location.pathname;
             const TWITCH_STATE_KEY = 'vtuber_prediction_2027_twitch_state';
 
+            // === Google 試算表雲端 API 設定區 ===
+            // 將 Apps Script 部署後取得的「網頁應用程式網址 (.../exec)」貼在下方引號內
+            const GOOGLE_SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbygIg-SqaUThDDtVdXjXT_nEZzOunUS9bsOgPT9Krk51ICPdbWTkdOlDFC4x-MS5qdOPA/exec';
+
             const STORAGE_KEY = 'vtuber_prediction_2027_voted_users';
-            let selectedTicket = null;
-            let connectedTwitchUser = null;
-
-            // --- 0. 檢查是否從 Twitch 官方授權頁跳回 (讀取 URL #access_token) ---
-            function checkTwitchOAuthCallback() {
-                if (!window.location.hash) return;
-                const params = new URLSearchParams(window.location.hash.substring(1));
-                const oauthError = params.get('error');
-                if (oauthError) {
-                    const desc = params.get('error_description') || oauthError;
-                    twitchStatusLabel.textContent = 'Twitch 授權未完成';
-                    twitchStatusSub.textContent = `授權訊息：${decodeURIComponent(desc)}`;
-                    window.history.replaceState(null, null, window.location.pathname + window.location.search);
-                    return;
-                }
-
-                const accessToken = params.get('access_token');
-                const returnedState = params.get('state');
-                const savedState = sessionStorage.getItem(TWITCH_STATE_KEY);
-                if (!accessToken || !TWITCH_CLIENT_ID) return;
-
-                if (savedState && returnedState !== savedState) {
-                    twitchStatusLabel.textContent = 'Twitch 授權驗證失敗';
-                    twitchStatusSub.textContent = '安全狀態碼不一致，請重新連動。';
-                    window.history.replaceState(null, null, window.location.pathname + window.location.search);
-                    return;
-                }
-                sessionStorage.removeItem(TWITCH_STATE_KEY);
-
-                fetch('https://api.twitch.tv/helix/users', {
-                    headers: {
-                        'Authorization': `Bearer ${accessToken}`,
-                        'Client-Id': TWITCH_CLIENT_ID
-                    }
-                })
-                .then(res => {
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                    return res.json();
-                })
-                .then(data => {
-                    if (data && data.data && data.data[0]) {
-                        const user = data.data[0];
-                        applyTwitchUser(user.display_name || user.login);
-                        window.history.replaceState(null, null, window.location.pathname + window.location.search);
-                    }
-                })
-                .catch(err => {
-                    console.error('Twitch 授權驗證失敗:', err);
-                    twitchStatusLabel.textContent = 'Twitch 帳號讀取失敗';
-                    twitchStatusSub.textContent = '請確認開發者主控台的重新導向網址是否完全相符。';
-                });
-            }
-
-            // --- 1. 即時倒數計時器 (至 2027-01-10T23:59:59+08:00) ---
-            const targetDate = new Date('2027-01-10T23:59:59+08:00').getTime();
-            const elDays = document.getElementById('cd-days');
-            const elHours = document.getElementById('cd-hours');
-            const elMins = document.getElementById('cd-mins');
-            const elSecs = document.getElementById('cd-secs');
-
-            function updateCountdown() {
-                if (!elDays || !elHours || !elMins || !elSecs) return;
-
-                const now = Date.now();
-                const diff = targetDate - now;
-
-                if (diff <= 0) {
-                    elDays.textContent = elHours.textContent = elMins.textContent = elSecs.textContent = '00';
-                    return;
-                }
-
-                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-                const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-                const mins = Math.floor((diff / (1000 * 60)) % 60);
-                const secs = Math.floor((diff / 1000) % 60);
-
-                elDays.textContent = String(days).padStart(2, '0');
-                elHours.textContent = String(hours).padStart(2, '0');
-                elMins.textContent = String(mins).padStart(2, '0');
-                elSecs.textContent = String(secs).padStart(2, '0');
-            }
-            updateCountdown();
-            setInterval(updateCountdown, 1000);
-
-            // --- 2. localStorage 防重複投票輔助函式 ---
             const VOTES_DATA_KEY = 'vtuber_prediction_2027_votes_data';
             const WINNERS_DATA_KEY = 'vtuber_prediction_2027_winners_data';
             const STYLE_NAMES = {
@@ -1150,11 +1069,94 @@
                 '04': '甜美萌系'
             };
 
+            let selectedTicket = null;
+            let connectedTwitchUser = null;
+            let cloudVotesCache = [];
+            let isCloudLoaded = false;
+
             function getVotedUsers() {
                 try {
                     return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
                 } catch {
                     return [];
+                }
+            }
+
+            async function checkTwitchOAuthCallback() {
+                const hash = window.location.hash;
+                if (!hash || !hash.includes('access_token=')) return;
+
+                const params = new URLSearchParams(hash.replace(/^#/, ''));
+                const accessToken = params.get('access_token');
+                const returnedState = params.get('state');
+                const expectedState = sessionStorage.getItem(TWITCH_STATE_KEY);
+
+                // 清除網址列上的 token
+                window.history.replaceState(null, '', window.location.pathname + window.location.search);
+
+                if (!accessToken) return;
+                if (expectedState && returnedState && returnedState !== expectedState) {
+                    twitchStatusLabel.textContent = 'Twitch 驗證狀態異常';
+                    twitchStatusSub.textContent = '請重新點擊「連動 Twitch 帳號」再試一次';
+                    return;
+                }
+                sessionStorage.removeItem(TWITCH_STATE_KEY);
+
+                try {
+                    const res = await fetch('https://api.twitch.tv/helix/users', {
+                        headers: {
+                            'Authorization': `Bearer ${accessToken}`,
+                            'Client-Id': TWITCH_CLIENT_ID
+                        }
+                    });
+                    if (!res.ok) throw new Error('Twitch API error');
+                    const data = await res.json();
+                    const user = data && data.data && data.data[0];
+                    if (user && (user.display_name || user.login)) {
+                        applyTwitchUser(user.display_name || user.login);
+                    }
+                } catch (err) {
+                    console.error('取得 Twitch 使用者資訊失敗:', err);
+                    twitchStatusLabel.textContent = 'Twitch 連動失敗';
+                    twitchStatusSub.textContent = '無法取得帳號資訊，請稍後再試';
+                }
+            }
+
+            // 從 Google 試算表同步所有投票紀錄
+            async function fetchCloudVotes() {
+                if (!GOOGLE_SHEET_API_URL) return getVotesData();
+                try {
+                    const res = await fetch(`${GOOGLE_SHEET_API_URL}?t=${Date.now()}`);
+                    const data = await res.json();
+                    if (data && data.status === 'ok' && Array.isArray(data.votes)) {
+                        cloudVotesCache = data.votes;
+                        isCloudLoaded = true;
+                        // 同步更新本地已投票名單快取
+                        const users = data.votes.map(v => String(v.twitch || '').toLowerCase()).filter(Boolean);
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
+                        localStorage.setItem(VOTES_DATA_KEY, JSON.stringify(data.votes));
+                        evaluateSubmitState();
+                        return data.votes;
+                    }
+                } catch (err) {
+                    console.warn('雲端資料同步失敗，暫時顯示快取:', err);
+                }
+                return getVotesData();
+            }
+
+            // 將單筆投票寫入 Google 試算表
+            async function submitCloudVote(record) {
+                if (!GOOGLE_SHEET_API_URL) return { status: 'ok' };
+                try {
+                    const res = await fetch(GOOGLE_SHEET_API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify(record)
+                    });
+                    return await res.json();
+                } catch (err) {
+                    console.error('寫入雲端失敗:', err);
+                    return { status: 'error' };
                 }
             }
 
@@ -1302,6 +1304,42 @@
 
             // 頁面載入時檢查是否有 Twitch OAuth 回傳
             checkTwitchOAuthCallback();
+            // 頁面載入時預先同步雲端投票紀錄
+            fetchCloudVotes();
+
+            // --- 1. 即時倒數計時器 (目標時間：2027/01/10 23:59:59 台灣時間) ---
+            const targetDate = new Date('2027-01-10T23:59:59+08:00').getTime();
+            const elDays = document.getElementById('cd-days');
+            const elHours = document.getElementById('cd-hours');
+            const elMins = document.getElementById('cd-mins');
+            const elSecs = document.getElementById('cd-secs');
+
+            function updateCountdown() {
+                if (!elDays || !elHours || !elMins || !elSecs) return;
+                const now = Date.now();
+                const diff = targetDate - now;
+
+                if (diff <= 0) {
+                    elDays.textContent = '00';
+                    elHours.textContent = '00';
+                    elMins.textContent = '00';
+                    elSecs.textContent = '00';
+                    return;
+                }
+
+                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+                const mins = Math.floor((diff / (1000 * 60)) % 60);
+                const secs = Math.floor((diff / 1000) % 60);
+
+                elDays.textContent = String(days).padStart(2, '0');
+                elHours.textContent = String(hours).padStart(2, '0');
+                elMins.textContent = String(mins).padStart(2, '0');
+                elSecs.textContent = String(secs).padStart(2, '0');
+            }
+
+            updateCountdown();
+            setInterval(updateCountdown, 1000);
 
             // --- 6. 表單送出驗證與切換完成憑證 ---
             const form = document.getElementById('prediction-form');
@@ -1310,7 +1348,7 @@
             const mainFlow = document.getElementById('main-voting-flow');
             const receiptSection = document.getElementById('receipt-section');
 
-            form.addEventListener('submit', (e) => {
+            form.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 if (!connectedTwitchUser || !selectedTicket) return;
 
@@ -1322,19 +1360,9 @@
                 }
                 emailError.classList.add('hidden');
 
-                // 寫入已投票紀錄
-                saveVotedUser(connectedTwitchUser);
-
-                // 填入憑證資料
                 const msgVal = document.getElementById('user-message').value.trim();
                 const codeVal = `#${Math.floor(100000 + Math.random() * 900000)}`;
-                document.getElementById('receipt-twitch').textContent = connectedTwitchUser;
-                document.getElementById('receipt-style').textContent = `NO.${selectedTicket.id} ${selectedTicket.title}`;
-                document.getElementById('receipt-msg').textContent = msgVal ? `「${msgVal}」` : '（未填寫留言）';
-                document.getElementById('receipt-code').textContent = codeVal;
-
-                // 儲存完整投票紀錄供後台與抽獎使用
-                saveVoteRecord({
+                const record = {
                     code: codeVal,
                     twitch: connectedTwitchUser,
                     styleId: selectedTicket.id,
@@ -1342,8 +1370,31 @@
                     email: emailVal,
                     message: msgVal,
                     createdAt: new Date().toLocaleString('zh-TW', { hour12: false })
-                });
+                };
 
+                submitBtn.disabled = true;
+                submitBtn.textContent = '正在同步至雲端...';
+
+                const cloudResult = await submitCloudVote(record);
+                if (cloudResult.status === 'duplicate') {
+                    saveVotedUser(connectedTwitchUser);
+                    submitBtn.textContent = '送出預測票卡';
+                    evaluateSubmitState();
+                    return;
+                }
+
+                // 寫入已投票紀錄與本地快取
+                saveVotedUser(connectedTwitchUser);
+                saveVoteRecord(record);
+                cloudVotesCache.unshift(record);
+
+                // 填入憑證資料
+                document.getElementById('receipt-twitch').textContent = connectedTwitchUser;
+                document.getElementById('receipt-style').textContent = `NO.${selectedTicket.id} ${selectedTicket.title}`;
+                document.getElementById('receipt-msg').textContent = msgVal ? `「${msgVal}」` : '（未填寫留言）';
+                document.getElementById('receipt-code').textContent = codeVal;
+
+                submitBtn.textContent = '送出預測票卡';
                 mainFlow.classList.add('hidden');
                 receiptSection.classList.remove('hidden');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1368,6 +1419,14 @@
             const adminPassInput = document.getElementById('admin-password-input');
             const adminLoginError = document.getElementById('admin-login-error');
 
+            function closeLoginModal() {
+                adminLoginModal.classList.add('hidden');
+                adminLoginError.classList.add('hidden');
+            }
+
+            document.getElementById('admin-login-close').addEventListener('click', closeLoginModal);
+            document.getElementById('admin-login-cancel').addEventListener('click', closeLoginModal);
+
             document.getElementById('open-admin-login-btn').addEventListener('click', () => {
                 adminPassInput.value = '';
                 adminLoginError.classList.add('hidden');
@@ -1375,16 +1434,16 @@
                 setTimeout(() => adminPassInput.focus(), 50);
             });
 
-            const closeLoginModal = () => adminLoginModal.classList.add('hidden');
-            document.getElementById('admin-login-close').addEventListener('click', closeLoginModal);
-            document.getElementById('admin-login-cancel').addEventListener('click', closeLoginModal);
-
-            const handleAdminLogin = () => {
+            const handleAdminLogin = async () => {
                 if (adminPassInput.value === ADMIN_PASS) {
                     closeLoginModal();
                     adminDashboardModal.classList.remove('hidden');
                     renderAdminDashboard();
                     renderWinners();
+                    if (GOOGLE_SHEET_API_URL) {
+                        await fetchCloudVotes();
+                        renderAdminDashboard();
+                    }
                 } else {
                     adminLoginError.classList.remove('hidden');
                 }
