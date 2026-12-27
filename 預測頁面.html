@@ -3,46 +3,42 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>新企畫風格預測 | NEW PROJECT PREDICTION 2027</title>
-    <!-- 引入 Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- 引入 Google Fonts: Playfair Display (襯線), Noto Serif TC (思源宋體), Noto Sans TC (思源黑體細體) -->
+    <title>AKIKO // 2027 新企畫風格預測投票</title>
+    <!-- 引入 Google Fonts：Cormorant Garamond 襯線體 + Noto Sans TC -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@400;600;700&family=Playfair+Display:ital,wght@0,500;0,700;1,400;1,600&display=swap" rel="stylesheet">
-
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,400;1,600&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- 引入 Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
             theme: {
                 extend: {
-                    fontFamily: {
-                        sans: ['"Noto Sans TC"', 'sans-serif'],
-                        serif: ['"Playfair Display"', '"Noto Serif TC"', 'serif'],
-                    },
                     colors: {
                         ice: {
-                            50: '#F7F8FC',
-                            100: '#EEF1FA',
-                            200: '#E2E7F5',
-                            300: '#CFD8EE',
+                            50: '#F4F6FC',
+                            100: '#E7ECF8',
+                            200: '#D2DCF2',
                         },
                         royal: {
                             DEFAULT: '#1C2B99',
-                            dark: '#142075',
-                            light: '#3B4CC0',
+                            light: '#3346C4',
+                            dark: '#121C6B',
                         },
                         periwinkle: {
-                            light: '#9AB0F2',
-                            DEFAULT: '#8FA3E8',
-                            dark: '#6D82D4',
+                            DEFAULT: '#9AB0F2',
+                            dark: '#6D88DC',
                         },
                         twitch: '#9146FF',
+                    },
+                    fontFamily: {
+                        serif: ['"Cormorant Garamond"', '"Noto Serif TC"', 'serif'],
+                        sans: ['"Noto Sans TC"', 'sans-serif'],
                     }
                 }
             }
         }
     </script>
-
     <style>
         /* 圖一風格：柔和冰藍灰白底色 + 極細點陣網格紋理 */
         body {
@@ -998,23 +994,23 @@
                             <button type="button" data-filter="04" class="filter-btn px-3 py-1 text-xs rounded-sm bg-ice-100 text-royal hover:bg-ice-200">甜美萌系</button>
                         </div>
                         <input type="text" id="admin-search-input" placeholder="搜尋 Twitch / Email / 序號..."
-                               class="px-3 py-1.5 border border-royal/20 text-xs sm:text-sm w-full sm:w-64 focus:outline-none focus:border-royal">
+                               class="w-full sm:w-64 px-3 py-1.5 bg-ice-50 border border-royal/20 text-xs text-slate-800 focus:outline-none focus:border-royal rounded-sm">
                     </div>
 
-                    <div class="overflow-x-auto">
+                    <div class="overflow-x-auto border border-royal/15 rounded-sm">
                         <table class="w-full text-left border-collapse text-xs">
-                            <thead>
-                                <tr class="border-b border-royal/20 text-royal/70 bg-ice-50">
-                                    <th class="py-2.5 px-3 font-medium">序號</th>
-                                    <th class="py-2.5 px-3 font-medium">Twitch 名稱</th>
-                                    <th class="py-2.5 px-3 font-medium">預測風格</th>
-                                    <th class="py-2.5 px-3 font-medium">Email</th>
-                                    <th class="py-2.5 px-3 font-medium">留言</th>
-                                    <th class="py-2.5 px-3 font-medium">時間</th>
+                            <thead class="bg-ice-100 text-royal font-medium border-b border-royal/15">
+                                <tr>
+                                    <th class="py-2.5 px-3 whitespace-nowrap">序號</th>
+                                    <th class="py-2.5 px-3 whitespace-nowrap">Twitch 名稱</th>
+                                    <th class="py-2.5 px-3 whitespace-nowrap">預測風格</th>
+                                    <th class="py-2.5 px-3 whitespace-nowrap">Email</th>
+                                    <th class="py-2.5 px-3 whitespace-nowrap">留言</th>
+                                    <th class="py-2.5 px-3 whitespace-nowrap">投票時間</th>
                                 </tr>
                             </thead>
                             <tbody id="admin-votes-tbody" class="divide-y divide-royal/10 text-slate-700">
-                                <!-- 由 JS 動態填入 -->
+                                <!-- 由 JS 動態渲染投票紀錄 -->
                             </tbody>
                         </table>
                     </div>
@@ -1023,19 +1019,19 @@
         </div>
     </div>
 
-    <!-- 模擬 Twitch OAuth 授權彈窗 -->
+    <!-- Twitch OAuth 授權彈窗 -->
     <div id="twitch-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white border border-royal/25 max-w-sm w-full p-6 shadow-2xl relative">
             <div class="flex items-center gap-2.5 text-twitch mb-4">
                 <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/>
                 </svg>
-                <h3 class="font-serif text-lg font-bold text-slate-900">模擬 Twitch 帳號授權</h3>
+                <h3 class="font-serif text-lg font-bold text-slate-900">Twitch 帳號授權連動</h3>
             </div>
             <p class="text-xs font-light text-slate-600 mb-4 leading-relaxed">
                 請輸入你要連動的 Twitch ID，系統將以此帳號驗證是否已參與過預測投票：
             </p>
-            <input type="text" id="modal-twitch-input" placeholder="例如：mercury_fan2027"
+            <input type="text" id="modal-twitch-input" placeholder="例如：akiko_fan2027"
                    class="w-full px-3.5 py-2.5 border border-slate-300 text-sm mb-2 focus:outline-none focus:border-twitch">
             <p id="modal-error" class="hidden text-xs text-red-500 mb-3">請輸入 Twitch 帳號名稱</p>
 
@@ -1052,9 +1048,65 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
+            // === 真實 Twitch OAuth 設定區 ===
+            // 申請好 Twitch Client ID 後，填入下方引號內，按鈕就會自動改為「跳轉 Twitch 官方登入頁」
+            const TWITCH_CLIENT_ID = '50en0ho0boi5kf54eqz9labve24qup';
+            const TWITCH_REDIRECT_URI = window.location.origin + window.location.pathname;
+            const TWITCH_STATE_KEY = 'vtuber_prediction_2027_twitch_state';
+
             const STORAGE_KEY = 'vtuber_prediction_2027_voted_users';
             let selectedTicket = null;
             let connectedTwitchUser = null;
+
+            // --- 0. 檢查是否從 Twitch 官方授權頁跳回 (讀取 URL #access_token) ---
+            function checkTwitchOAuthCallback() {
+                if (!window.location.hash) return;
+                const params = new URLSearchParams(window.location.hash.substring(1));
+                const oauthError = params.get('error');
+                if (oauthError) {
+                    const desc = params.get('error_description') || oauthError;
+                    twitchStatusLabel.textContent = 'Twitch 授權未完成';
+                    twitchStatusSub.textContent = `授權訊息：${decodeURIComponent(desc)}`;
+                    window.history.replaceState(null, null, window.location.pathname + window.location.search);
+                    return;
+                }
+
+                const accessToken = params.get('access_token');
+                const returnedState = params.get('state');
+                const savedState = sessionStorage.getItem(TWITCH_STATE_KEY);
+                if (!accessToken || !TWITCH_CLIENT_ID) return;
+
+                if (savedState && returnedState !== savedState) {
+                    twitchStatusLabel.textContent = 'Twitch 授權驗證失敗';
+                    twitchStatusSub.textContent = '安全狀態碼不一致，請重新連動。';
+                    window.history.replaceState(null, null, window.location.pathname + window.location.search);
+                    return;
+                }
+                sessionStorage.removeItem(TWITCH_STATE_KEY);
+
+                fetch('https://api.twitch.tv/helix/users', {
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`,
+                        'Client-Id': TWITCH_CLIENT_ID
+                    }
+                })
+                .then(res => {
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    return res.json();
+                })
+                .then(data => {
+                    if (data && data.data && data.data[0]) {
+                        const user = data.data[0];
+                        applyTwitchUser(user.display_name || user.login);
+                        window.history.replaceState(null, null, window.location.pathname + window.location.search);
+                    }
+                })
+                .catch(err => {
+                    console.error('Twitch 授權驗證失敗:', err);
+                    twitchStatusLabel.textContent = 'Twitch 帳號讀取失敗';
+                    twitchStatusSub.textContent = '請確認開發者主控台的重新導向網址是否完全相符。';
+                });
+            }
 
             // --- 1. 即時倒數計時器 (至 2027-01-10T23:59:59+08:00) ---
             const targetDate = new Date('2027-01-10T23:59:59+08:00').getTime();
@@ -1206,7 +1258,27 @@
             const twitchStatusSub = document.getElementById('twitch-status-sub');
             const twitchAvatar = document.getElementById('twitch-avatar');
 
+            function applyTwitchUser(name) {
+                connectedTwitchUser = name;
+                twitchNameInput.value = name;
+                twitchStatusLabel.textContent = `已連動：${name}`;
+                twitchStatusSub.textContent = '已完成 Twitch 授權，可點擊切換帳號';
+                connectBtnText.textContent = '切換 Twitch 帳號';
+                twitchAvatar.textContent = name.charAt(0).toUpperCase();
+                twitchAvatar.className = 'w-10 h-10 rounded-full bg-twitch text-white flex items-center justify-center font-serif font-bold text-sm shrink-0';
+                evaluateSubmitState();
+            }
+
             connectBtn.addEventListener('click', () => {
+                // 如果已填入真實 Client ID，直接跳轉 Twitch 官方登入授權頁
+                if (TWITCH_CLIENT_ID) {
+                    const state = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+                    sessionStorage.setItem(TWITCH_STATE_KEY, state);
+                    const authUrl = `https://id.twitch.tv/oauth2/authorize?response_type=token&client_id=${encodeURIComponent(TWITCH_CLIENT_ID)}&redirect_uri=${encodeURIComponent(TWITCH_REDIRECT_URI)}&state=${encodeURIComponent(state)}&scope=`;
+                    window.location.href = authUrl;
+                    return;
+                }
+                // 尚未填入 Client ID 時使用彈窗輸入
                 modalInput.value = connectedTwitchUser || '';
                 modalError.classList.add('hidden');
                 modal.classList.remove('hidden');
@@ -1223,18 +1295,12 @@
                     modalError.classList.remove('hidden');
                     return;
                 }
-
-                connectedTwitchUser = name;
-                twitchNameInput.value = name;
-                twitchStatusLabel.textContent = `已連動：${name}`;
-                twitchStatusSub.textContent = '已完成 Twitch 授權，可點擊切換帳號';
-                connectBtnText.textContent = '切換 Twitch 帳號';
-                twitchAvatar.textContent = name.charAt(0).toUpperCase();
-                twitchAvatar.className = 'w-10 h-10 rounded-full bg-twitch text-white flex items-center justify-center font-serif font-bold text-sm shrink-0';
-
+                applyTwitchUser(name);
                 modal.classList.add('hidden');
-                evaluateSubmitState();
             });
+
+            // 頁面載入時檢查是否有 Twitch OAuth 回傳
+            checkTwitchOAuthCallback();
 
             // --- 6. 表單送出驗證與切換完成憑證 ---
             const form = document.getElementById('prediction-form');
